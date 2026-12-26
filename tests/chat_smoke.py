@@ -54,12 +54,12 @@ with tempfile.TemporaryDirectory() as temporary:
     assert reply == "ok" and used["total_tokens"] == 7
     draft_request = {"mailbox_id": 1, "recipient": "person@example.com", "prompt": "礼貌地问候", "model": "deepseek-flash", "effort": "none"}
     assert client.post("/api/mail/draft", headers=b, json=draft_request).status_code == 422
-    with patch("app.main.draft_agent", return_value=({"subject": "问候", "body": "您好。"}, {"input_tokens": 6, "output_tokens": 3, "total_tokens": 9})):
+    with patch("app.api.outbound.draft_agent", return_value=({"subject": "问候", "body": "您好。"}, {"input_tokens": 6, "output_tokens": 3, "total_tokens": 9})):
         draft = client.post("/api/mail/draft", headers=a, json=draft_request)
     assert draft.status_code == 200 and draft.json()["subject"] == "问候"
     send_request = {"mailbox_id": 1, "recipient": "person@example.com", "subject": "问候", "body": "您好。", "request_id": "test-send-request-1234567890"}
     assert client.post("/api/mail/send", headers=b, json=send_request).status_code == 404
-    with patch("app.main.send_qq_mail") as smtp:
+    with patch("app.api.outbound.send_qq_mail") as smtp:
         sent = client.post("/api/mail/send", headers=a, json=send_request)
         assert sent.status_code == 200
         smtp.assert_called_once_with("sender@qq.com", "test-mail-code", "person@example.com", "问候", "您好。")
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert con.execute("SELECT status FROM outbound_mail WHERE user_id=1").fetchone()[0] == "sent"
         assert con.execute("SELECT COUNT(*) FROM draft_usage WHERE user_id=1").fetchone()[0] == 1
     assert client.get("/api/usage", headers=a).json()["total_tokens"] == 23
-    with patch("app.main.smtplib.SMTP_SSL") as smtp_factory:
+    with patch("app.services.outbox.smtplib.SMTP_SSL") as smtp_factory:
         smtp = smtp_factory.return_value.__enter__.return_value
         send_qq_mail("sender@qq.com", "test-mail-code", "person@example.com", "问候", "您好。")
         smtp.login.assert_called_once_with("sender@qq.com", "test-mail-code")

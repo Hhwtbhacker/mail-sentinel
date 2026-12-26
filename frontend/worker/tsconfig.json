@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "none",
+    "lib": ["ES2022", "WebWorker"],
+    "strict": true,
+    "noEmitOnError": true,
+    "outFile": "../../web/sw.js"
+  },
+  "files": ["sw.ts"]
+}

@@ -7,10 +7,39 @@
 - 个人账号注册、登录；多个邮箱与提醒隔离。
 - QQ 邮箱使用 IMAP 专用授权码。Gmail、Outlook 使用 OAuth 2.0 与 IMAP XOAUTH2。
 - 服务器约每 5 秒检查新邮件（包括已读），连接失败后约 5 秒重试。已处理邮件 UID 去重。
-- LangChain create_agent + DeepSeek deepseek-flash，只有 record_reminder 工具。系统提示词在 app/main.py 的 SYSTEM_PROMPT 中。
+- LangChain create_agent + DeepSeek deepseek-flash，只有 record_reminder 工具。系统提示词在 app/agents/triage.py 的 SYSTEM_PROMPT 中。
 - 所有新邮件先生成提醒；未配置 DeepSeek 时保留普通提醒。
 - 智能总结需在设置中另行开启，仅影响之后发现的新邮件。提醒中的“打开邮箱查找”跳转到原邮箱；IMAP UID 不能可靠映射到网页版单封邮件地址，可复制主题定位。
 - 网页推送需要 VAPID。安卓 App 打开时约每 5 秒同步新提醒，只显示普通通知栏消息；关闭后使用系统约 15 分钟的非精确定时检查，可能延迟。
+
+## 代码结构与构建
+
+FastAPI 入口仍为 `app.main:app`。应用启动时初始化 SQLite 并启动进程内轮询，部署保持单个 Uvicorn worker。
+
+- `app/api/` 包含账号、邮箱、提醒与推送、聊天与用量、发信、OAuth 路由。
+- `app/monitor.py` 负责调度、去重和异步分析。`app/services/` 负责 IMAP、解析、SMTP 和 Web Push。
+- `app/agents/` 包含邮件分析、聊天、草稿与共用模型逻辑。
+- `app/config.py`、`database.py`、`security.py` 和 `schemas.py` 分别管理配置、数据库、认证加密和请求模型。
+
+Web 端使用原生 DOM 和严格模式 TypeScript。编辑 `frontend/` 下的源文件，页面脚本和 Service Worker 使用各自的类型环境。在仓库根目录执行以下命令。
+
+    npm ci
+    npm run typecheck
+    npm run build
+
+提交源码时一并提交生成的 `web/app.js` 和 `web/sw.js`。FastAPI 和 Docker 直接提供这些文件，运行服务无需安装 Node.js。
+
+安装 Python 依赖后，可在仓库根目录执行回归测试。
+
+    .venv/bin/python tests/chat_smoke.py
+    .venv/bin/python tests/mail_monitor_smoke.py
+    .venv/bin/python tests/reminders_read_all_smoke.py
+
+浏览器测试使用临时数据库和模拟的邮箱、模型及发信服务。可通过环境变量 `CHROMIUM_PATH` 指向已有的 Chromium，跳过浏览器下载。
+
+    .venv/bin/pip install playwright
+    .venv/bin/playwright install chromium
+    .venv/bin/python tests/web_smoke.py
 
 ## 本地运行
 

@@ -24,3 +24,4 @@ android/local.properties
 *.key
 google-services.json
 *firebase-adminsdk*.json
+node_modules/

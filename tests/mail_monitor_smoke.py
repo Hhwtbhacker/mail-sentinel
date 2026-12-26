@@ -46,10 +46,10 @@ with tempfile.TemporaryDirectory() as temporary:
             assert con.execute("SELECT COUNT(*) FROM reminders").fetchone()[0] == 3
         return {"102": ("normal", "需要查看", "邮件要点")}, {"input_tokens": 6, "output_tokens": 2, "total_tokens": 8}
 
-    with patch("app.main.access_token", new=AsyncMock(return_value="test-mail-code")), \
-         patch("app.main.fetch_unseen", return_value=[otp, normal, bare_code]) as fetch, \
-         patch("app.main.triage", side_effect=slow_agent) as agent, \
-         patch("app.main.push_to_user") as push:
+    with patch("app.monitor.access_token", new=AsyncMock(return_value="test-mail-code")), \
+         patch("app.monitor.fetch_unseen", return_value=[otp, normal, bare_code]) as fetch, \
+         patch("app.monitor.triage", side_effect=slow_agent) as agent, \
+         patch("app.monitor.push_to_user") as push:
         async def run_check():
             await _check_box(box)
             await asyncio.gather(*ENRICH_TASKS)
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as temporary:
             return "OK", [b""]
         def logout(self): return "BYE", []
 
-    with patch("app.main.imaplib.IMAP4_SSL", return_value=FakeImap()) as connect:
+    with patch("app.services.inbox.imaplib.IMAP4_SSL", return_value=FakeImap()) as connect:
         assert fetch_unseen(box, "test-mail-code") == []
         assert fetch_unseen(box, "test-mail-code") == []
         assert connect.call_count == 1

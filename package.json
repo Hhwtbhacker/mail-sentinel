@@ -1,0 +1,9 @@
+{
+  "name": "mail-sentinel-web",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p frontend && tsc -p frontend/worker",
+    "typecheck": "tsc -p frontend --noEmit && tsc -p frontend/worker --noEmit"
+  },
+  "devDependencies": {"typescript":"5.9.3"}
+}
