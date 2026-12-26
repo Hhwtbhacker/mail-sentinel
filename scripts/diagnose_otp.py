@@ -17,7 +17,7 @@ for line in (root / ".env").read_text().splitlines():
         value = value[1:-1]
     os.environ.setdefault(key.strip(), value)
 
-from app.main import TextOnly, body_preview, db, dec, is_verification_mail, verification_summary
+from scripts.mail_support import TextOnly, body_preview, db, dec, is_verification_mail, verification_summary
 from email import policy
 
 with db() as con:

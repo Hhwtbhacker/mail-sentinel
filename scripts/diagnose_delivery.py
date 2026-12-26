@@ -15,7 +15,7 @@ for line in (root / ".env").read_text().splitlines():
     value = value.strip().strip("\"'")
     os.environ.setdefault(key.strip(), value)
 
-from app.main import db, dec
+from scripts.mail_support import db, dec
 
 now = int(time.time())
 with db() as con:

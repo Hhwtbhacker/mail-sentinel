@@ -1,60 +1,56 @@
-# 邮箱总管 Mail Manager
+# 邮箱总管 Mail Sentinel
 
-多邮箱定时阅览提醒与审阅后发信：FastAPI、SQLite、LangChain/DeepSeek 和原生 Android APK。服务器约每 5 秒查看是否有新邮件，QQ IMAP 连接保持复用；新邮件才会进入处理流程。系统读取有限正文来识别验证码，并在提醒总结中显示验证码，不发送给 DeepSeek。其他邮件仅在用户开启智能总结后才把最多 2000 字正文片段交给 DeepSeek；原始正文与附件不保存。发信需要用户审阅草稿并确认。DeepSeek API Key、QQ 邮箱 IMAP/SMTP 授权码、Google/Microsoft 刷新令牌使用 Fernet 在数据库中加密；网站登录密码使用 Argon2 哈希。
-
-## 当前功能
-
-- 个人账号注册、登录；多个邮箱与提醒隔离。
-- QQ 邮箱使用 IMAP 专用授权码。Gmail、Outlook 使用 OAuth 2.0 与 IMAP XOAUTH2。
-- 服务器约每 5 秒检查新邮件（包括已读），连接失败后约 5 秒重试。已处理邮件 UID 去重。
-- LangChain create_agent + DeepSeek deepseek-flash，只有 record_reminder 工具。系统提示词在 app/main.py 的 SYSTEM_PROMPT 中。
-- 所有新邮件先生成提醒；未配置 DeepSeek 时保留普通提醒。
-- 智能总结需在设置中另行开启，仅影响之后发现的新邮件。提醒中的“打开邮箱查找”跳转到原邮箱；IMAP UID 不能可靠映射到网页版单封邮件地址，可复制主题定位。
-- 网页推送需要 VAPID。安卓 App 打开时约每 5 秒同步新提醒，只显示普通通知栏消息；关闭后使用系统约 15 分钟的非精确定时检查，可能延迟。
+主分支使用 Rust、Axum、Tokio 和 SQLite 提供后端服务。网页和 Service Worker 使用严格模式 TypeScript。Rust 服务直接提供已编译的网页，与原生 Android 客户端共用 REST API。
 
 ## 本地运行
 
-需要 Python 3.12。
+使用稳定版 Rust、Cargo、C 编译工具和 OpenSSL 开发库。Linux 上已使用 Rust 1.100.1 验证。进入仓库根目录后执行以下命令。
 
-    cd mail-sentinel
-    python3 -m venv .venv
-    .venv/bin/pip install -r requirements.txt
-    cp .env.example .env
-    .venv/bin/python scripts/generate_keys.py
+    cargo run --locked -- init
+    cargo run --release --locked
 
-把生成的密钥输出填入 .env，本地设置 PUBLIC_ORIGIN=http://localhost:8000、COOKIE_SECURE=false，运行：
+第一条命令为全新安装生成 .env。已有 .env 时跳过，初始化程序不会覆盖它。默认地址为 http://127.0.0.1:8000 ，健康检查为 /health。数据库位于 data/app.db。修改 BIND 时同步修改 PUBLIC_ORIGIN。开发机默认 HTTP 配置仅限本机使用。
 
-    set -a; source .env; set +a
-    .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+发布包已包含 web/app.js 和 web/sw.js。只运行服务时无需安装 Python 或 Node.js。
 
-访问 http://localhost:8000。本地 HTTP 不支持普通浏览器的后台推送，生产环境需 HTTPS。
+## 功能与目录
 
-## 当前 Rocky Linux 部署
+- src/account.rs 和 src/oauth.rs 处理 Argon2 密码验证、Fernet 凭据、Cookie 与 Bearer 会话。QQ 使用 IMAP 授权码，Google 和 Microsoft 使用 OAuth。
+- src/mail.rs 每约 5 秒调度收件，复用 QQ 连接，按邮箱和 UID 去重。每次扫描最后 100 个 UID，仅处理近 48 小时内到达的邮件。先创建提醒，后台再更新优先级和摘要。验证码在本地提取，已识别的验证码提醒不传入聊天查询工具。
+- src/agent.rs 通过 DeepSeek 工具调用处理分析、聊天和写信。正文总结需单独开启，最多使用 2,000 字片段。生成草稿和实际发信分开，确认后通过 QQ SMTP 发送，同一请求标识只能提交一次。
+- src/api.rs 定义邮箱、提醒、用量和写信接口。src/push.rs 支持浏览器 Web Push，限制订阅端点为常见浏览器推送服务，兼容原版 PKCS#8 DER 和原始 P-256 私钥。
+- frontend/ 包含 API 类型、页面、草稿和推送脚本源码。web/ 存放构建产物和静态资源。android/ 保留原生客户端。
 
-已部署在 https://1.95.120.199 ，源码目录为 /home/hh/mail-sentinel。服务采用 Python 3.12 虚拟环境和 Caddy 2.11.9，由 systemd 管理：
+## SQLite 连接池
 
-    sudo systemctl status mail-sentinel.service caddy-mail-sentinel.service
-    sudo journalctl -u mail-sentinel.service -f
-    sudo journalctl -u caddy-mail-sentinel.service -f
+HTTP 和后台任务共享 r2d2 连接池。DB_POOL_SIZE 默认 4，可设 1 到 32，空闲时至少保留 1 个连接。连接获取超时为 5 秒，池满超时返回 HTTP 503。每个连接启用外键、5 秒 SQLite busy timeout 和 48 条预处理语句缓存。磁盘数据库使用 WAL，启动时幂等补齐列和索引。IMAP、模型、OAuth、Web Push 和 SMTP 网络等待期间释放数据库连接。
 
-更新代码后重启应用服务：
+在单实例部署下先使用默认值。SQLite 同时只允许一个写事务，提高连接上限可能增加内存和写竞争。DB_PATH 可指定其他可写位置。
 
-    cd /home/hh/mail-sentinel
-    .venv/bin/pip install -r requirements.txt
-    sudo systemctl restart mail-sentinel.service
+## 从旧版升级
 
-服务单元模板在 deploy/。Caddy 为该公网 IP 使用 Let's Encrypt shortlived 证书，并自动续签。保持 80 和 443 端口开放，勿删除 /home/hh/.local/share/caddy 内的证书状态。
+1. 先构建新二进制。在切换时停掉旧服务，备份整个 data/ 目录和 .env，保留原来的 DATA_ENCRYPTION_KEY、SESSION_SECRET 和推送密钥。旧库可直接使用，不要重新生成密钥。
+2. 保持原有的 PUBLIC_ORIGIN，HTTPS 下设置 COOKIE_SECURE=true。登录 Cookie 沿用 session，Android 继续使用 Bearer。生产端不要同时运行两个邮箱调度实例。
+3. 更新服务启动命令，确认 /health、登录和提醒正常。需要回退时停掉新服务，恢复旧提交、旧服务配置和备份。
 
-## Docker Compose 备用部署方式
+## 构建与测试
 
-1. 在服务器安装 Docker Engine 与 Compose 插件，开放 TCP 80、443（云平台安全组和防火墙均需允许）。Rocky Linux 官方说明：https://docs.rockylinux.org/gemstones/containers/docker/
-2. 将整个目录上传到服务器，例如 /opt/mail-sentinel，不上传本机 .venv、data、.env 和 Android 构建缓存。
-3. 复制 .env.example 为 .env，运行 python3 scripts/generate_keys.py 生成密钥并填入 .env。将 SITE_DOMAIN=1.95.120.199、PUBLIC_ORIGIN=https://1.95.120.199 设置一致。执行 chmod 600 .env。
-4. 在能够访问 Docker Hub 或有可靠镜像仓库的环境运行 docker compose up -d --build，再用 docker compose logs -f caddy app 查看 HTTPS 证书与应用启动。用 curl https://1.95.120.199/health 验证。
+修改网页时使用 Node.js 24 或更高版本，在仓库根目录执行以下命令。提交 TS 变更时一并更新 web/app.js 和 web/sw.js。
 
-Let's Encrypt 现在提供 6 天有效期的 IP 地址证书；本项目的 Caddy 配置使用 shortlived ACME profile，并持久化证书数据以便自动续签。首次签发需要该公网 IP 的 80/443 端口可从互联网访问。若以后有域名，把 SITE_DOMAIN 和 PUBLIC_ORIGIN 改为域名即可。说明：https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/
+    npm ci
+    npm run typecheck
+    npm run build
+    cargo test --locked
+    cargo clippy --locked --all-targets -- -D warnings
+    CHROMIUM_PATH=/path/to/chromium cargo test --locked browser -- --ignored
 
-备份 data/app.db、.env 及 caddy_data 卷。遗失 DATA_ENCRYPTION_KEY 后，已存邮箱授权和 API Key 无法解密。
+最后一条命令需要安装 Chromium。浏览器测试使用独立内存库和模拟的 IMAP、模型、SMTP，使用单连接池检查连接释放。scripts/ 下的旧数据诊断和维护工具可独立使用，按需安装 scripts/requirements.txt。部分工具会写入数据库，请先阅读脚本并备份。
+
+## 部署
+
+- systemd 使用 deploy/mail-sentinel.service，模板默认目录为 /home/hh/mail-sentinel。先在服务目录执行 cargo build --release --locked，确认二进制路径、服务用户和 .env 权限，安装或更新单元后执行 daemon-reload 并重启服务。deploy/Caddyfile 反向代理到 127.0.0.1:8000，按实际地址修改 Caddy 单元中的 SITE_DOMAIN。
+- Docker Compose 通过多阶段 Dockerfile 构建网页和服务。先准备 .env 并设置 SITE_DOMAIN、PUBLIC_ORIGIN、COOKIE_SECURE，再执行 docker compose up -d --build。容器监听 0.0.0.0:8000，数据库挂载到 /data，Caddy 提供外部 HTTPS。使用域名时应按证书需求调整 Caddy 的 ACME 配置。
+- 仅单进程运行调度器。上线前用自己的邮箱和模型密钥验证外部服务。当前 imap-proto 0.10.2 存在 Rust 未来兼容性警告，升级工具链前应复测收件。
 
 ## OAuth 配置
 

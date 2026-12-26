@@ -1,0 +1,11 @@
+**
+!Cargo.toml
+!Cargo.lock
+!.env.example
+!package*.json
+!frontend/
+!frontend/**
+!src/
+!src/**
+!web/
+!web/**

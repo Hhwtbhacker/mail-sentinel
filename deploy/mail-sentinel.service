@@ -1,5 +1,5 @@
 [Unit]
-Description=Mail Sentinel FastAPI
+Description=Mail Sentinel Rust
 After=network-online.target
 Wants=network-online.target
 
@@ -8,13 +8,13 @@ Type=simple
 User=hh
 WorkingDirectory=/home/hh/mail-sentinel
 EnvironmentFile=/home/hh/mail-sentinel/.env
-ExecStart=/home/hh/mail-sentinel/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+ExecStart=/home/hh/mail-sentinel/target/release/mail-sentinel-rust
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/home/hh/mail-sentinel/data
+ReadWritePaths=-/home/hh/mail-sentinel/data
 
 [Install]
 WantedBy=multi-user.target

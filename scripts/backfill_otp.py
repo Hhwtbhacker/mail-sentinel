@@ -16,7 +16,7 @@ for line in (root / ".env").read_text().splitlines():
         value = value[1:-1]
     os.environ.setdefault(key.strip(), value)
 
-from app.main import DB_PATH, body_preview, db, dec, is_verification_mail, verification_summary
+from scripts.mail_support import DB_PATH, body_preview, db, dec, is_verification_mail, verification_summary
 import sqlite3
 
 backup_path = Path(DB_PATH).with_name(Path(DB_PATH).name + ".pre-otp-backfill-084")

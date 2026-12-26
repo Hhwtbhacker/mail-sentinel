@@ -3,6 +3,9 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    environment:
+      BIND: "0.0.0.0:8000"
+      DB_PATH: /data/app.db
     volumes:
       - ./data:/data
     expose:

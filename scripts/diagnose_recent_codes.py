@@ -12,7 +12,7 @@ for line in (root / ".env").read_text().splitlines():
     key, value = line.split("=", 1)
     os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
-from app.main import body_preview, db, dec, is_verification_mail, verification_summary
+from scripts.mail_support import body_preview, db, dec, is_verification_mail, verification_summary
 
 with db() as con:
     boxes = con.execute("SELECT id,address,secret FROM mailboxes WHERE provider='qq'").fetchall()

@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "none",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmitOnError": true,
+    "outFile": "../web/app.js"
+  },
+  "files": ["api.ts", "ui.ts", "dashboard.ts", "compose.ts", "app.ts"]
+}

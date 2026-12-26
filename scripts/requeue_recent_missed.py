@@ -14,7 +14,7 @@ for line in (root / ".env").read_text().splitlines():
     key, value = line.split("=", 1)
     os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
-from app.main import DB_PATH, db, dec
+from scripts.mail_support import DB_PATH, db, dec
 
 backup_path = Path(DB_PATH).with_name(Path(DB_PATH).name + ".pre-all-mail-scan")
 with db() as source, sqlite3.connect(backup_path) as backup:

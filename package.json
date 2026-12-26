@@ -1,0 +1,12 @@
+{
+  "name": "mail-sentinel-web",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p frontend && tsc -p frontend/worker",
+    "typecheck": "tsc -p frontend --noEmit && tsc -p frontend/worker --noEmit"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}
