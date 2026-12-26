@@ -30,10 +30,10 @@
           <div class="card-kicker">开始使用</div>
           <h2 id="authTitle">欢迎回来</h2>
           <p class="muted" id="authHint">登录后查看你的收件提醒</p>
-          <form id="authForm">
+          <form method="post" id="authForm">
             <label>邮箱地址<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
             <label>密码<input name="password" type="password" minlength="12" autocomplete="current-password" required placeholder="至少 12 位"></label>
-            <button class="primary" type="submit" id="authSubmit">登录</button>
+            <button class="primary" type="submit" id="authSubmit" disabled>登录</button>
           </form>
           <p class="switch"><span id="authSwitchLead">还没有账号？</span> <button class="link-button" id="authSwitch" type="button">创建账号</button></p>
           <p id="authError" class="form-error" role="alert"></p>
@@ -58,7 +58,7 @@
         <section class="panel chat-panel" id="chat">
           <div class="panel-title"><div><span class="section-index">AGENT CHAT</span><h2>和邮箱总管 Agent 聊聊</h2><p class="panel-subtitle">可以询问最近提醒、邮箱检查状态和 Token 用量</p></div></div>
           <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
-          <form id="chatForm" class="chat-form">
+          <form method="post" id="chatForm" class="chat-form">
             <label>模型<select id="chatModel"><option value="deepseek-flash">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></label>
             <label>思考强度<select id="chatEffort"><option value="none">关闭</option><option value="low">低</option><option value="high">高</option><option value="max">最高</option></select></label>
             <label class="chat-input-label">消息<textarea id="chatInput" maxlength="4000" rows="3" placeholder="例如：最近有什么需要尽快处理的邮件？" required></textarea></label>
@@ -66,7 +66,7 @@
           </form>
           <p class="fine">聊天 Agent 只能读取你的站内提醒、邮箱状态和用量。聊天会使用你保存的 DeepSeek API Key。</p>
           <details class="compose-mail" id="compose"><summary>＋ 根据要求撰写邮件</summary>
-            <form id="draftForm" class="chat-form">
+            <form method="post" id="draftForm" class="chat-form">
               <label>发件箱<select id="draftMailbox" required></select></label>
               <label>收件人<input id="draftRecipient" type="email" placeholder="name@example.com" required></label>
               <label class="chat-input-label">写作要求<textarea id="draftPrompt" maxlength="4000" rows="3" placeholder="例如：给老师写一封请假邮件，说明明天因病缺席，语气礼貌。" required></textarea></label>
@@ -99,7 +99,7 @@
               <div class="panel-title"><div><span class="section-index">03 / ACCOUNTS</span><h2>邮箱账号</h2></div></div>
               <div id="mailboxList"></div>
               <details class="add-box"><summary>＋ 添加 QQ 邮箱</summary>
-                <form id="mailboxForm">
+                <form method="post" id="mailboxForm">
                   <label>QQ 邮箱<input name="address" type="email" placeholder="name@qq.com" required></label>
                   <label>IMAP 专用授权码<input name="secret" type="password" required></label>
                   <p class="fine">服务器约每 5 秒查看一次是否有新邮件，仅新邮件会进入 Agent。</p>
@@ -114,7 +114,7 @@
               <div class="panel-title"><div><span class="section-index">04 / INTELLIGENCE</span><h2>智能设置</h2></div></div>
               <label class="theme-setting" for="themeSelect"><span>界面主题</span><select id="themeSelect"><option value="light">清爽工作台</option><option value="dark">深色指挥台</option></select></label>
               <div class="setting-row"><span>DeepSeek API</span><span id="keyStatus" class="status">未配置</span></div>
-              <form id="keyForm"><label class="sr-only" for="apiKey">DeepSeek API Key</label><input id="apiKey" type="password" placeholder="输入 DeepSeek API Key" required><button class="primary" type="submit">保存密钥</button></form>
+              <form method="post" id="keyForm"><label class="sr-only" for="apiKey">DeepSeek API Key</label><input id="apiKey" type="password" placeholder="输入 DeepSeek API Key" required><button class="primary" type="submit">保存密钥</button></form>
               <p class="fine">不配置时，所有新未读邮件都会生成普通提醒。</p>
               <label class="consent-row"><input id="summaryToggle" type="checkbox"><span><strong>启用邮件智能总结</strong><small>仅对之后发现的新邮件生效</small></span></label>
               <p class="fine">系统读取有限正文识别验证码，不把验证码交给 DeepSeek；只有开启智能总结后，其他邮件的正文片段才会交给 DeepSeek。网站不保存原始正文。</p>
@@ -130,6 +130,6 @@
     <footer><span>邮箱总管 / MAIL MANAGER</span><span>邮件留在原邮箱 · 发信前由你审阅并确认</span></footer>
   </div>
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="/assets/app.js?v=13" defer></script>
+  <script type="module" src="/assets/start.js"></script>
 </body>
 </html>

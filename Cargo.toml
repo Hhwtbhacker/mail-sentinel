@@ -1,0 +1,28 @@
+[package]
+name = "mail-sentinel-rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum="0.8"
+tokio={version="1",features=["full"]}
+tower-http={version="0.6",features=["fs"]}
+serde_json="1"
+rusqlite={version="0.37",features=["bundled"]}
+argon2="0.5"
+fernet="0.2"
+rand="0.8"
+sha2="0.10"
+dotenvy="0.15"
+reqwest={version="0.12",features=["json","blocking"]}
+imap="2.4"
+native-tls="0.2"
+mailparse="0.16"
+html2text="0.16"
+lettre="0.11"
+regex="1"
+anyhow="1"
+web-push-native="0.4"
+base64="0.22"
+[profile.dev]
+debug=0
