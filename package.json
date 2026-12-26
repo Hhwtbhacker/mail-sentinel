@@ -1,9 +1,37 @@
 {
-  "name": "mail-sentinel-web",
+  "name": "mail-sentinel-ts",
   "private": true,
   "scripts": {
-    "build": "tsc -p frontend && tsc -p frontend/worker",
-    "typecheck": "tsc -p frontend --noEmit && tsc -p frontend/worker --noEmit"
+    "build": "npm run typecheck && tsc -p frontend && tsc -p frontend/worker",
+    "typecheck": "tsc -p frontend --noEmit && tsc -p frontend/worker --noEmit && tsc -p .",
+    "init": "node backend/init.ts",
+    "start": "node --env-file=.env backend/server.ts",
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "node tests/browser.ts"
   },
-  "devDependencies": {"typescript":"5.9.3"}
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/web-push": "^3.6.4",
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9.3"
+  },
+  "type": "module",
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "fernet": "^0.3.3",
+    "imapflow": "^2.15.2",
+    "mailparser": "^3.15.13",
+    "nodemailer": "^11.3.0",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=24.12"
+  }
 }
