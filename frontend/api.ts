@@ -13,15 +13,10 @@ interface Mailbox {
   last_check: number | null;
   last_error: string | null;
 }
-interface UsageEntry {
+interface Reminder {
   subject: string;
   address: string;
   created_at: number;
-  input_tokens: number | null;
-  output_tokens: number | null;
-  total_tokens: number | null;
-}
-interface Reminder extends UsageEntry {
   id: number;
   sender: string;
   summary: string | null;
@@ -34,24 +29,23 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   model: string | null;
-  total_tokens: number | null;
 }
 interface Draft {
   sender: string;
   recipient: string;
   subject: string;
   body: string;
-  usage: { total_tokens: number } | null;
 }
 interface Queries {
   "/api/me": Account;
   "/api/mailboxes": Mailbox[];
   "/api/reminders": Reminder[];
   "/api/chat": ChatMessage[];
-  "/api/usage": { total_tokens: number; today_tokens: number; items: UsageEntry[] };
 }
 type ModelOptions = { model: string; effort: string };
 type Writes = {
+  "/api/password/forgot": { email: string };
+  "/api/password/reset": { email: string; code: string; password: string };
   "/api/logout": undefined;
   "/api/chat": ModelOptions & { message: string };
   "/api/mail/draft": ModelOptions & { mailbox_id: number; recipient: string; prompt: string };

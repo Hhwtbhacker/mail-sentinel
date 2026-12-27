@@ -65,20 +65,26 @@ fn cookie(token: &str, age: i64) -> String {
         }
     )
 }
+pub fn password_hash(pw: &str) -> Result<String> {
+    if !(12..=128).contains(&pw.chars().count()) {
+        return fail(422, "密码长度应为 12 到 128 位");
+    }
+    Ok(Argon2::default()
+        .hash_password(pw.as_bytes(), &SaltString::generate(&mut rand::rngs::OsRng))
+        .map_err(|_| ApiError(500, "密码处理失败"))?
+        .to_string())
+}
+pub fn clear_failures(address: &str) {
+    FAILURES.lock().unwrap().remove(address);
+}
 pub fn login(db: &Database, b: &V, register: bool) -> Result<Response> {
     let address = email(text(b, "email"))?;
     let pw = text(b, "password");
     if pw.is_empty() || pw.chars().count() > 128 {
         return fail(422, "密码长度无效");
     }
-    let id: i64 = if register {
-        if pw.chars().count() < 12 {
-            return fail(422, "密码至少 12 位");
-        }
-        let hash = Argon2::default()
-            .hash_password(pw.as_bytes(), &SaltString::generate(&mut rand::rngs::OsRng))
-            .map_err(|_| ApiError(500, "密码处理失败"))?
-            .to_string();
+    let (id, verified_hash) = if register {
+        let hash = password_hash(pw)?;
         let c = db.get()?;
         if c.execute(
             "INSERT OR IGNORE INTO users(email,password_hash,created_at) VALUES(?,?,?)",
@@ -87,7 +93,7 @@ pub fn login(db: &Database, b: &V, register: bool) -> Result<Response> {
         {
             return fail(409, "该账号已注册");
         }
-        c.last_insert_rowid()
+        (c.last_insert_rowid(), hash)
     } else {
         {
             let mut map = FAILURES.lock().unwrap();
@@ -108,14 +114,21 @@ pub fn login(db: &Database, b: &V, register: bool) -> Result<Response> {
         {
             return fail(401, "邮箱或密码错误");
         }
-        FAILURES.lock().unwrap().remove(&address);
-        row["id"].as_i64().unwrap()
+        clear_failures(&address);
+        (
+            row["id"].as_i64().unwrap(),
+            text(&row, "password_hash").to_owned(),
+        )
     };
     let t = random();
-    db.get()?.execute(
-        "INSERT INTO sessions VALUES(?,?,?)",
-        params![digest(&t), id, now() + 2592000],
-    )?;
+    // A concurrent password reset must also invalidate in-flight logins.
+    if db.get()?.execute(
+        "INSERT INTO sessions SELECT ?,id,? FROM users WHERE id=? AND password_hash=?",
+        params![digest(&t), now() + 2592000, id, verified_hash],
+    )? == 0
+    {
+        return fail(401, "请重新登录");
+    }
     Ok((
         [("set-cookie", cookie(&t, 2592000))],
         Json(json!({"email":address,"token":t})),

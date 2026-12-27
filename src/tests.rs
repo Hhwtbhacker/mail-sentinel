@@ -96,6 +96,12 @@ fn isolation_and_idempotency() -> Result<()> {
 #[ignore = "requires Chromium and playwright-core"]
 async fn browser() -> Result<()> {
     let db = Database::memory()?;
+    account::login(
+        &db,
+        &json!({"email":"recover@example.org","password":"original-1234"}),
+        true,
+    )?;
+    let code = recovery::issue(&db, "recover@example.org", true)?.unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}", listener.local_addr()?);
     ORIGIN.set(url.clone()).unwrap();
@@ -103,6 +109,7 @@ async fn browser() -> Result<()> {
     let status = tokio::process::Command::new("node")
         .arg("tests/browser.mjs")
         .arg(url)
+        .arg(code)
         .status()
         .await?;
     server.abort();

@@ -1,5 +1,15 @@
 interface Controls {
   "#logoutBtn": HTMLButtonElement;
+  "#authPassword": HTMLInputElement;
+  "#showPassword": HTMLButtonElement;
+  "#compose": HTMLDetailsElement;
+  "#resetEmail": HTMLInputElement;
+  "#resetCode": HTMLInputElement;
+  "#newPassword": HTMLInputElement;
+  "#repeatPassword": HTMLInputElement;
+  "#resetForm": HTMLFormElement;
+  "#requestCode": HTMLButtonElement;
+  "#resetSubmit": HTMLButtonElement;
   "#authForm": HTMLFormElement;
   "#authSubmit": HTMLButtonElement;
   "#authSwitch": HTMLButtonElement;
@@ -42,23 +52,36 @@ const THEME_KEY = "mailManager.theme";
 function applyTheme(value: string) {
   const theme = value === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = theme;
+  $('meta[name="color-scheme"]').setAttribute("content", theme);
+  $('meta[name="theme-color"]').setAttribute("content", theme === "dark" ? "#101114" : "#f7f8fa");
   $("#themeSelect").value = theme;
   try {
     localStorage.setItem(THEME_KEY, theme);
   } catch {}
 }
-try {
-  applyTheme(localStorage.getItem(THEME_KEY) ?? "light");
-} catch {
-  applyTheme("light");
-}
+$("#themeSelect").value = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 $("#themeSelect").onchange = () => applyTheme($("#themeSelect").value);
-document.querySelectorAll(".app-nav a").forEach((link) => {
-  link.addEventListener("click", () => {
-    document.querySelectorAll(".app-nav a").forEach((other) => other.classList.remove("nav-current"));
-    link.classList.add("nav-current");
+const navLinks = document.querySelectorAll<HTMLAnchorElement>(".app-nav a");
+function syncNavigation() {
+  const current = Array.from(navLinks).find(link => link.hash === location.hash) ?? navLinks[0];
+  navLinks.forEach(link => {
+    if (link === current) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
   });
+  if (current.hash === "#compose") $("#compose").open = true;
+}
+window.addEventListener("hashchange", syncNavigation);
+// Clicking the same fragment again does not fire hashchange.
+$('.app-nav a[href="#compose"]').addEventListener("click", () => {
+  $("#compose").open = true;
 });
+function filterReminders(unread: boolean) {
+  $("#allFilter").setAttribute("aria-pressed", String(!unread));
+  $("#unreadFilter").setAttribute("aria-pressed", String(unread));
+  $("#reminders").classList.toggle("unread-only", unread);
+}
+$("#allFilter").onclick = () => filterReminders(false);
+$("#unreadFilter").onclick = () => filterReminders(true);
 function toast(message: string) {
   const el = $("#toast");
   el.textContent = message;

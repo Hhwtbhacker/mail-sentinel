@@ -3,99 +3,144 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#132322">
+  <meta name="theme-color" content="#101114">
   <meta name="description" content="多邮箱智能阅览提醒">
   <link rel="manifest" href="/assets/manifest.webmanifest">
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/style.css?v=9">
-  <link rel="stylesheet" href="/assets/theme.css?v=2">
+  <meta name="color-scheme" content="dark">
+  <script>
+    (() => {
+      let theme = "dark";
+      try {
+        if (localStorage.getItem("mailManager.theme") === "light") theme = "light";
+      } catch {}
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="color-scheme"]').content = theme;
+      if (theme === "light") document.querySelector('meta[name="theme-color"]').content = "#f7f8fa";
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/style.css?v=12">
+  <link rel="stylesheet" href="/assets/theme.css?v=5">
   <title>邮箱总管 · 智能阅览提醒</title>
 </head>
 <body>
   <div class="shell">
     <header class="topbar">
-      <a class="brand" href="/"><span class="brand-mark">邮</span><span>邮箱总管 <small>MAIL MANAGER</small></span></a>
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="26" height="26"><span>邮箱总管</span></a>
       <div class="top-actions"><span id="accountName"></span><button id="logoutBtn" class="text-button hidden">退出登录</button></div>
     </header>
     <main>
       <section id="authView" class="auth-layout">
         <div class="hero">
-          <div class="eyebrow"><span class="pulse"></span> 为重要邮件留出注意力</div>
-          <h1>重要来信，<br><em>及时看见。</em></h1>
-          <p>连接多个邮箱。邮箱总管约每 5 秒检查新邮件，验证码直接显示在总结中，其他邮件可由 DeepSeek 生成总结。</p>
-          <div class="hero-points"><span>多邮箱集中管理</span><span>智能摘要判断</span><span>定时提醒</span></div>
+          <svg class="mail-art" aria-hidden="true" viewBox="0 0 360 180">
+            <defs>
+              <linearGradient id="paper" x1="0" y1="0" x2=".8" y2="1">
+                <stop stop-color="#bbfbff"/><stop offset=".31" stop-color="#789bfd"/>
+                <stop offset=".42" stop-color="#c6caff"/><stop offset=".58" stop-color="#8884fc"/>
+                <stop offset="1" stop-color="#6152cb"/>
+              </linearGradient>
+              <linearGradient id="rim">
+                <stop stop-color="#9bdcff"/><stop offset=".42" stop-color="#fbffff"/>
+                <stop offset="1" stop-color="#c8bbff"/>
+              </linearGradient>
+              <g id="letter" stroke="url(#rim)" stroke-width="1.6" stroke-linejoin="round">
+                <path fill="#5347ae" d="M12 58v5l152 76 101-56v-5"/>
+                <path fill="url(#paper)" d="M12 58 113 2l152 76-101 56Z"/>
+                <path fill="none" d="m164 134-13-66m114 10-124-23"/>
+                <path fill="#ffffff36" d="m12 58 128 13q14 1 8-10L113 2Z"/>
+              </g>
+            </defs>
+            <use href="#letter" x="26" y="39" opacity=".42"/>
+            <use href="#letter" x="26" y="22" opacity=".72"/>
+            <use href="#letter" x="26" y="5"/>
+            <path d="M274 16v26m-13-13h26m23 16v12m-6-6h12" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <h1>重要来信，<em>及时看见。</em></h1>
+          <p>集中查看多个邮箱的来信、验证码和智能摘要。</p>
+          <div class="hero-points"><span>QQ 邮箱</span><span>Gmail</span><span>Outlook</span></div>
         </div>
         <div class="auth-card">
-          <div class="card-kicker">开始使用</div>
           <h2 id="authTitle">欢迎回来</h2>
           <p class="muted" id="authHint">登录后查看你的收件提醒</p>
           <form id="authForm">
-            <label>邮箱地址<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-            <label>密码<input name="password" type="password" minlength="12" autocomplete="current-password" required placeholder="至少 12 位"></label>
+            <label>邮箱地址<input name="email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+            <label for="authPassword">密码</label>
+            <div class="password-field"><input id="authPassword" name="password" type="password" minlength="12" autocomplete="current-password" required placeholder="至少 12 位"><button type="button" id="showPassword" aria-controls="authPassword" aria-label="显示密码" aria-pressed="false">显示</button></div>
             <button class="primary" type="submit" id="authSubmit">登录</button>
           </form>
-          <p class="switch"><span id="authSwitchLead">还没有账号？</span> <button class="link-button" id="authSwitch" type="button">创建账号</button></p>
+          <p class="switch" id="forgotRow"><button class="link-button" id="forgotBtn" type="button">忘记密码？</button></p>
+          <form id="resetForm" class="hidden">
+            <label>注册邮箱<input id="resetEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+            <button class="outline" type="button" id="requestCode">发送重置码</button>
+            <span id="resetStatus" class="muted" role="status"></span>
+            <label>一次性重置码<input id="resetCode" autocomplete="one-time-code" spellcheck="false" autocapitalize="none" required placeholder="粘贴邮件或管理员提供的重置码"></label>
+            <label>新密码<input id="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="12 到 128 位"></label>
+            <label>确认新密码<input id="repeatPassword" type="password" autocomplete="new-password" required></label>
+            <button class="primary" type="submit" id="resetSubmit">重置密码</button>
+            <button class="link-button" type="button" id="backLogin">返回登录</button>
+          </form>
+          <p class="switch" id="switchRow"><span id="authSwitchLead">还没有账号？</span> <button class="link-button" id="authSwitch" type="button">创建账号</button></p>
           <p id="authError" class="form-error" role="alert"></p>
         </div>
       </section>
       <section id="dashboard" class="hidden">
         <nav class="app-nav" aria-label="工作台导航">
-          <div class="nav-heading">邮箱总管 <small>MAIL MANAGER</small></div>
-          <a href="#reminders" class="nav-current">收件提醒</a>
-          <a href="#chat">Agent 聊天</a>
-          <a href="#compose">写邮件</a>
-          <a href="#usage">Token 用量</a>
-          <a href="#accounts">邮箱账号</a>
-          <a href="#settings">设置</a>
-          <span class="nav-spacer"></span><span class="nav-state">● 正在监测新邮件</span>
+          <div class="nav-heading">工作空间</div>
+          <a href="#reminders" aria-current="location"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg>收件提醒</a>
+          <a href="#chat"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4z M8 9h8M8 13h5"/></svg>邮件助手</a>
+          <a href="#compose"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 16 16 4l4 4L8 20H4z M13 7l4 4"/></svg>写邮件</a>
+          <div class="nav-heading">管理</div>
+          <a href="#accounts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M3 7h18v13H3z M6 4h12 M3 13h5l2 3h4l2-3h5"/></svg>邮箱账号</a>
+          <a href="#settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>设置</a>
+          <span class="nav-spacer"></span><span class="nav-state">约每 5 秒检查一次</span>
         </nav>
-        <div class="page-heading">
-          <div><div class="eyebrow"><span class="pulse"></span> 你的邮件观察台</div><h1>今天，有什么<span>值得关注？</span></h1><p>集中查看各邮箱的新邮件与总结。</p></div>
-          <button class="outline" id="refreshBtn">刷新提醒</button>
-        </div>
-        <div class="stats"><div><strong id="unreadCount">0</strong><span>未阅提醒</span></div><div><strong id="mailboxCount">0</strong><span>已连接邮箱</span></div><div><strong id="lastCheck">—</strong><span>最近检查</span></div></div>
-        <section class="panel chat-panel" id="chat">
-          <div class="panel-title"><div><span class="section-index">AGENT CHAT</span><h2>和邮箱总管 Agent 聊聊</h2><p class="panel-subtitle">可以询问最近提醒、邮箱检查状态和 Token 用量</p></div></div>
-          <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
-          <form id="chatForm" class="chat-form">
-            <label>模型<select id="chatModel"><option value="deepseek-flash">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></label>
-            <label>思考强度<select id="chatEffort"><option value="none">关闭</option><option value="low">低</option><option value="high">高</option><option value="max">最高</option></select></label>
-            <label class="chat-input-label">消息<textarea id="chatInput" maxlength="4000" rows="3" placeholder="例如：最近有什么需要尽快处理的邮件？" required></textarea></label>
-            <button id="chatSend" class="primary" type="submit">发送给 Agent</button>
-          </form>
-          <p class="fine">聊天 Agent 只能读取你的站内提醒、邮箱状态和用量。聊天会使用你保存的 DeepSeek API Key。</p>
-          <details class="compose-mail" id="compose"><summary>＋ 根据要求撰写邮件</summary>
-            <form id="draftForm" class="chat-form">
-              <label>发件箱<select id="draftMailbox" required></select></label>
-              <label>收件人<input id="draftRecipient" type="email" placeholder="name@example.com" required></label>
-              <label class="chat-input-label">写作要求<textarea id="draftPrompt" maxlength="4000" rows="3" placeholder="例如：给老师写一封请假邮件，说明明天因病缺席，语气礼貌。" required></textarea></label>
-              <button id="draftGenerate" class="primary" type="submit">生成草稿</button>
-            </form>
-            <div id="draftPreview" class="draft-preview hidden">
-              <h3>审阅并编辑草稿</h3><p id="draftSender" class="fine"></p>
-              <label>收件人<input id="draftTo" type="email" required></label>
-              <label>主题<input id="draftSubject" maxlength="300" required></label>
-              <label>正文<textarea id="draftBody" maxlength="10000" rows="8" required></textarea></label>
-              <button id="draftSend" class="primary" type="button">确认发送邮件</button>
-            </div>
-            <p class="fine">只支持已连接的 QQ 邮箱。发送前请核对收件人、主题和正文；QQ 邮箱需开启 SMTP 服务。</p>
-          </details>
-        </section>
+        <header class="inbox-header">
+          <div class="page-heading">
+            <h1>收件提醒</h1>
+            <button class="outline" id="refreshBtn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg>刷新</button>
+          </div>
+          <div class="stats"><div><span>未阅</span><strong id="unreadCount">0</strong></div><div><span>已连接邮箱</span><strong id="mailboxCount">0</strong></div><div><span>最近检查</span><strong id="lastCheck">—</strong></div></div>
+        </header>
         <div class="content-grid">
-          <section class="panel reminders-panel" id="reminders">
-            <div class="panel-title"><div><span class="section-index">01 / INBOX</span><h2>阅览提醒</h2><p class="panel-subtitle">先看智能总结，再决定是否打开原邮件</p></div><div class="reminder-heading-actions"><span class="badge" id="reminderBadge">0 条</span><button id="markAllRead" class="mini-button" type="button" disabled>全部已阅</button></div></div>
+          <section class="panel reminders-panel" id="reminders" aria-label="收件提醒">
+            <div class="panel-title">
+              <div class="filters" role="group" aria-label="筛选提醒">
+                <button type="button" aria-pressed="true" id="allFilter">全部</button>
+                <button type="button" aria-pressed="false" id="unreadFilter">未阅</button>
+              </div><div class="reminder-heading-actions"><span class="badge" id="reminderBadge">0 条</span><button id="markAllRead" class="mini-button" type="button" disabled>全部已阅</button></div></div>
+            <p class="unread-empty">所有提醒均已阅</p>
             <div id="reminderList" class="reminder-list"></div>
           </section>
+          <section class="panel chat-panel" id="chat">
+            <div class="panel-title"><div><h2>邮件助手</h2><p class="panel-subtitle">询问近期来信或邮箱检查状态</p></div></div>
+            <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+            <form id="chatForm" class="chat-form">
+              <label>模型<select id="chatModel"><option value="deepseek-flash">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></label>
+              <label>思考强度<select id="chatEffort"><option value="none">关闭</option><option value="low">低</option><option value="high">高</option><option value="max">最高</option></select></label>
+              <label class="chat-input-label">消息<textarea id="chatInput" maxlength="4000" rows="3" placeholder="例如：最近有什么需要尽快处理的邮件？" required></textarea></label>
+              <button id="chatSend" class="primary" type="submit">发送给 Agent</button>
+            </form>
+            <p class="fine">对话使用你保存的 DeepSeek API Key。</p>
+            <details class="compose-mail" id="compose"><summary>撰写邮件</summary>
+              <form id="draftForm" class="chat-form">
+                <label>发件箱<select id="draftMailbox" required></select></label>
+                <label>收件人<input id="draftRecipient" type="email" placeholder="name@example.com" required></label>
+                <label class="chat-input-label">写作要求<textarea id="draftPrompt" maxlength="4000" rows="3" placeholder="例如：给老师写一封请假邮件，说明明天因病缺席，语气礼貌。" required></textarea></label>
+                <button id="draftGenerate" class="primary" type="submit">生成草稿</button>
+              </form>
+              <div id="draftPreview" class="draft-preview hidden">
+                <h3>审阅并编辑草稿</h3><p id="draftSender" class="fine"></p>
+                <label>收件人<input id="draftTo" type="email" required></label>
+                <label>主题<input id="draftSubject" maxlength="300" required></label>
+                <label>正文<textarea id="draftBody" maxlength="10000" rows="8" required></textarea></label>
+                <button id="draftSend" class="primary" type="button">确认发送邮件</button>
+              </div>
+              <p class="fine">只支持已连接的 QQ 邮箱。发送前请核对收件人、主题和正文；QQ 邮箱需开启 SMTP 服务。</p>
+            </details>
+          </section>
           <aside class="sidebar">
-            <section class="panel usage-panel" id="usage">
-              <div class="panel-title"><div><span class="section-index">02 / DEEPSEEK USAGE</span><h2>Token 用量</h2></div></div>
-              <div class="usage-totals"><div><strong id="totalTokens">0</strong><span>累计 token</span></div><div><strong id="todayTokens">0</strong><span>今日 token</span></div></div>
-              <p class="fine">按北京时间统计。仅记录上线后 DeepSeek 返回用量的调用；此前用量无法追溯。</p>
-              <h3 class="usage-heading">每封邮件</h3>
-              <div id="usageList" class="usage-list"></div>
-            </section>
             <section class="panel" id="accounts">
-              <div class="panel-title"><div><span class="section-index">03 / ACCOUNTS</span><h2>邮箱账号</h2></div></div>
+              <div class="panel-title"><div><h2>邮箱账号</h2></div></div>
               <div id="mailboxList"></div>
               <details class="add-box"><summary>＋ 添加 QQ 邮箱</summary>
                 <form id="mailboxForm">
@@ -110,8 +155,8 @@
               <p class="fine">Gmail 和 Outlook 使用官方授权页面；服务器需先配置相应 OAuth 应用。</p>
             </section>
             <section class="panel settings-panel" id="settings">
-              <div class="panel-title"><div><span class="section-index">04 / INTELLIGENCE</span><h2>智能设置</h2></div></div>
-              <label class="theme-setting" for="themeSelect"><span>界面主题</span><select id="themeSelect"><option value="light">清爽工作台</option><option value="dark">深色指挥台</option></select></label>
+              <div class="panel-title"><div><h2>偏好设置</h2></div></div>
+              <label class="theme-setting" for="themeSelect"><span>界面主题</span><select id="themeSelect"><option value="light">浅色</option><option value="dark">深色</option></select></label>
               <div class="setting-row"><span>DeepSeek API</span><span id="keyStatus" class="status">未配置</span></div>
               <form id="keyForm"><label class="sr-only" for="apiKey">DeepSeek API Key</label><input id="apiKey" type="password" placeholder="输入 DeepSeek API Key" required><button class="primary" type="submit">保存密钥</button></form>
               <p class="fine">不配置时，所有新未读邮件都会生成普通提醒。</p>
@@ -129,6 +174,6 @@
     <footer><span>邮箱总管 / MAIL MANAGER</span><span>邮件留在原邮箱 · 发信前由你审阅并确认</span></footer>
   </div>
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="/assets/app.js?v=14" defer></script>
+  <script src="/assets/app.js?v=16" defer></script>
 </body>
 </html>

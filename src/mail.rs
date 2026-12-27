@@ -120,6 +120,14 @@ fn record(db: &Database, b: &V, uid: &str, raw: &[u8]) -> Result<()> {
     if subject.is_empty() {
         subject = "（无主题）".into()
     }
+    // Never forward our recovery secret to reminders, Web Push or the model.
+    if subject.contains(recovery::SUBJECT) {
+        db.get()?.execute(
+            "INSERT OR IGNORE INTO processed_messages VALUES(?,?)",
+            params![k, uid],
+        )?;
+        return Ok(());
+    }
     let sender = header("From");
     let body = preview(&m, "text/plain")
         .or_else(|| preview(&m, "text/html"))
@@ -351,6 +359,12 @@ mod test {
                 b"Subject: OTP code\r\nContent-Type: text/html\r\n\r\n<b>123456</b>",
             )?;
         }
+        record(
+            &db,
+            &b,
+            "2",
+            b"Subject: Mail Sentinel password reset\r\n\r\nsecret",
+        )?;
         let r = rows(&*db.get()?, "SELECT summary FROM reminders", [])?;
         assert_eq!(r.len(), 1);
         assert_eq!(r[0]["summary"], "验证码：123456");

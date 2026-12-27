@@ -25,6 +25,7 @@ mod api;
 mod mail;
 mod oauth;
 mod push;
+mod recovery;
 
 fn env(k: &str) -> String {
     #[cfg(test)]
@@ -100,6 +101,10 @@ async fn dispatch(
         if let ("POST", ["register" | "login"]) = route {
             return account::login(&db, &b, path == "register");
         }
+        if let ("POST", ["password", action @ ("forgot" | "reset")]) = route {
+            recovery::handle(&db, action, &b)?;
+            return Ok(Json(json!({"ok":true})).into_response());
+        }
         let token = account::token(&headers, &method)?;
         if route == ("POST", &["logout"][..]) {
             return account::logout(&*db.get()?, &token);
@@ -123,6 +128,12 @@ async fn main() -> Result<()> {
         "先执行 cargo run -- init"
     );
     let db = Database::open()?;
+    if std::env::args().nth(1).as_deref() == Some("reset-code") {
+        let address = account::email(&std::env::args().nth(2).context("请提供注册邮箱")?)?;
+        let code = recovery::issue(&db, &address, true)?.context("当前数据库中没有这个注册邮箱")?;
+        println!("一次性重置码（10 分钟有效） {code}");
+        return Ok(());
+    }
     let app = router(db.clone());
     let listener = tokio::net::TcpListener::bind(
         std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1:8000".into()),

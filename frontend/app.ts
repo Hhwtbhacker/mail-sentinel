@@ -17,16 +17,84 @@ async function boot() {
     $("#microsoftBtn").disabled = !me.oauth_microsoft;
     await refresh();
     await loadChat();
+    syncNavigation();
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
 }
-$("#authSwitch").onclick = () => {
-  registering = !registering;
+function showPassword(visible: boolean) {
+  $("#authPassword").type = visible ? "text" : "password";
+  $("#showPassword").textContent = visible ? "隐藏" : "显示";
+  $("#showPassword").setAttribute("aria-pressed", String(visible));
+}
+$("#showPassword").onclick = () => showPassword($("#authPassword").type === "password");
+function setAuthMode(create: boolean) {
+  registering = create;
+  $("#forgotRow").classList.toggle("hidden", registering);
+  showPassword(false);
+  $("#authPassword").autocomplete = registering ? "new-password" : "current-password";
   $("#authTitle").textContent = registering ? "创建你的账号" : "欢迎回来";
   $("#authHint").textContent = registering ? "一个地方管理所有邮箱提醒" : "登录后查看你的收件提醒";
   $("#authSubmit").textContent = registering ? "创建账号" : "登录";
   $("#authSwitchLead").textContent = registering ? "已有账号？" : "还没有账号？";
   $("#authSwitch").textContent = registering ? "返回登录" : "创建账号";
   $("#authError").textContent = "";
+}
+$("#authSwitch").onclick = () => setAuthMode(!registering);
+function recoveryView(active: boolean) {
+  const login = $("#authForm");
+  const email = login.querySelector<HTMLInputElement>("[name=email]")!;
+  const address = active ? email.value : $("#resetEmail").value;
+  showPassword(false);
+  login.reset();
+  $("#resetForm").reset();
+  (active ? $("#resetEmail") : email).value = address;
+  for (const id of ["#authForm", "#forgotRow", "#switchRow"]) {
+    $(id).classList.toggle("hidden", active);
+  }
+  $("#resetForm").classList.toggle("hidden", !active);
+  $("#authTitle").textContent = active ? "重置密码" : "欢迎回来";
+  $("#authHint").textContent = active ? "重置后所有设备都需要重新登录" : "登录后查看你的收件提醒";
+  $("#authError").textContent = "";
+  $("#resetStatus").textContent = "";
+  if (active) $("#resetEmail").focus();
+}
+$("#forgotBtn").onclick = () => recoveryView(true);
+$("#backLogin").onclick = () => recoveryView(false);
+$("#requestCode").onclick = async () => {
+  const email = $("#resetEmail");
+  if (!email.reportValidity()) return;
+  $("#authError").textContent = "";
+  $("#resetStatus").textContent = "";
+  $("#requestCode").disabled = true;
+  try {
+    await api("/api/password/forgot", "POST", { email: email.value });
+    $("#resetStatus").textContent = "如该邮箱已注册，请到原邮箱查看。重置码 10 分钟有效，期间不会重复发送。";
+    $("#resetCode").focus();
+  } catch (e) {
+    $("#authError").textContent = errorMessage(e);
+  } finally {
+    $("#requestCode").disabled = false;
+  }
+};
+$("#resetForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const password = $("#newPassword").value;
+  if (password !== $("#repeatPassword").value) {
+    $("#authError").textContent = "两次密码输入不一致";
+    return;
+  }
+  $("#resetSubmit").disabled = true;
+  try {
+    await api("/api/password/reset", "POST", {
+      email: $("#resetEmail").value, code: $("#resetCode").value.trim(), password,
+    });
+    recoveryView(false);
+    $("#authHint").textContent = "密码已重置，请用新密码登录并重新开启推送";
+  } catch (e) {
+    $("#authError").textContent = errorMessage(e);
+  } finally {
+    $("#resetSubmit").disabled = false;
+  }
 };
 $("#authForm").onsubmit = async (event) => {
   event.preventDefault();
@@ -34,14 +102,20 @@ $("#authForm").onsubmit = async (event) => {
   const form = $("#authForm");
   const f = new FormData(form);
   try {
+    $("#authSubmit").disabled = $("#authSwitch").disabled = true;
+    $("#authSubmit").textContent = registering ? "正在创建…" : "正在登录…";
     await api(registering ? "/api/register" : "/api/login", "POST", {
       email: String(f.get("email") ?? ""),
       password: String(f.get("password") ?? ""),
     });
     form.reset();
+    setAuthMode(false);
     await boot();
   } catch (e) {
     $("#authError").textContent = errorMessage(e);
+  } finally {
+    $("#authSubmit").disabled = $("#authSwitch").disabled = false;
+    $("#authSubmit").textContent = registering ? "创建账号" : "登录";
   }
 };
 $("#logoutBtn").onclick = async () => {

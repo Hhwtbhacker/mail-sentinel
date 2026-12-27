@@ -2,6 +2,8 @@
 
 主分支使用 Rust、Axum、Tokio 和 SQLite 提供后端服务。网页和 Service Worker 使用严格模式 TypeScript。Rust 服务直接提供已编译的网页，与原生 Android 客户端共用 REST API。
 
+第一次读代码，建议从 [项目结构阅读指南](docs/architecture.md) 开始，跟踪首页刷新和后台收信两条流程。
+
 ## 本地运行
 
 使用稳定版 Rust、Cargo、C 编译工具和 OpenSSL 开发库。Linux 上已使用 Rust 1.100.1 验证。进入仓库根目录后执行以下命令。
@@ -107,3 +109,18 @@ Microsoft 文档：https://learn.microsoft.com/en-us/exchange/client-developer/l
 ## 运行边界
 
 关闭正文总结时，智能体只根据邮件标题等头部信息筛选。开启后会分析有限长度的正文片段；长邮件的总结可能不完整。智能体不发送、删除或标记原邮件，也不访问附件。IMAP 账号需要在各自邮箱后台启用该服务。网站目前采用单进程调度器；如扩展到大量用户，应将调度任务迁到独立队列并改用 PostgreSQL。安卓后台检查为系统允许的近似周期，无法保证精确到分钟。
+
+## 忘记登录密码
+
+登录页选择「忘记密码」，输入注册邮箱，从原邮箱复制重置码，设置 12 到 128 位新密码。重置码 10 分钟内有效，只能使用一次。有效期内不会重复发送，投递失败也要等到期再试。成功后所有设备需要重新登录并重新订阅推送，未完成的邮箱授权需要重新开始。已绑定的邮箱、提醒和 API 密钥保留。
+
+要启用邮件自助重置，在服务端 .env 中配置 RESET_SMTP_HOST、RESET_SMTP_USER（完整发信邮箱）和 RESET_SMTP_PASSWORD（SMTP 授权码），然后重启服务。使用独立的服务邮箱和 465 端口隐式 TLS。例如 QQ 邮箱使用 smtp.qq.com。请先确认现有账号的注册邮箱确实由对应用户控制，现有注册流程未验证邮箱归属。不要将 .env 提交到仓库。
+
+未配置 SMTP 时，管理员核实用户身份后可在运行实例所在目录生成一次性重置码。确认使用与运行服务相同的 DB_PATH 和 SESSION_SECRET。以下两条命令按部署方式选择一条，把 user@example.com 换成注册邮箱。
+
+```sh
+cargo run --release --locked -- reset-code user@example.com
+docker compose exec app mail-sentinel reset-code user@example.com
+```
+
+新码会立即替换旧码。请在私密终端执行，直接在「忘记密码」页填写邮箱、重置码和新密码，无需点击发送。不要把重置码贴进聊天或日志。

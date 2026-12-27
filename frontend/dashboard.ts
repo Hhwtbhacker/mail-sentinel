@@ -10,17 +10,15 @@ async function loadChat() {
       text("span", item.role === "user" ? "你" : "邮箱总管 Agent", "chat-author"),
       text("p", item.content),
     );
-    if (item.role === "assistant" && item.total_tokens != null)
-      bubble.append(text("small", item.model + " · " + item.total_tokens + " token"));
+    if (item.role === "assistant" && item.model) bubble.append(text("small", item.model));
     box.append(bubble);
   });
   box.scrollTop = box.scrollHeight;
 }
 async function refresh() {
-  const [boxes, items, usage] = await Promise.all([
+  const [boxes, items] = await Promise.all([
     api("/api/mailboxes"),
     api("/api/reminders"),
-    api("/api/usage"),
   ]);
   const draftMailbox = $("#draftMailbox");
   const selected = draftMailbox.value;
@@ -34,41 +32,9 @@ async function refresh() {
       draftMailbox.append(option);
     });
   if (selected) draftMailbox.value = selected;
-  $("#totalTokens").textContent = Number(usage.total_tokens).toLocaleString("zh-CN");
-  $("#todayTokens").textContent = Number(usage.today_tokens).toLocaleString("zh-CN");
-  const usageList = $("#usageList");
-  usageList.replaceChildren();
-  if (!usage.items.length) usageList.append(text("p", "暂无可统计的 Agent 调用。", "empty-small"));
-  usage.items.forEach((entry) => {
-    const row = document.createElement("div");
-    row.className = "usage-item";
-    const heading = document.createElement("div");
-    heading.className = "usage-item-heading";
-    heading.append(
-      text("strong", entry.subject),
-      text(
-        "b",
-        entry.total_tokens == null
-          ? "用量未返回"
-          : Number(entry.total_tokens).toLocaleString("zh-CN") + " token",
-      ),
-    );
-    row.append(
-      heading,
-      text(
-        "small",
-        entry.address +
-          " · " +
-          date(entry.created_at) +
-          (entry.total_tokens == null
-            ? ""
-            : " · 输入 " + entry.input_tokens + " / 输出 " + entry.output_tokens),
-      ),
-    );
-    usageList.append(row);
-  });
   $("#mailboxCount").textContent = String(boxes.length);
   const unreadCount = items.filter((x) => !x.read_at).length;
+  $("#reminders").classList.toggle("no-unread", unreadCount === 0);
   $("#unreadCount").textContent = String(unreadCount);
   $("#markAllRead").disabled = unreadCount === 0;
   $("#reminderBadge").textContent = items.length + " 条";
@@ -132,9 +98,8 @@ async function refresh() {
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.append(
-      text("div", "✉", "empty-icon"),
-      text("h3", "这里暂时很安静"),
-      text("p", "连接邮箱后，值得留意的新邮件会出现在这里。"),
+      text("h3", "暂无收件提醒"),
+      text("p", "连接邮箱后，新邮件提醒会显示在这里。"),
     );
     list.append(empty);
   }
@@ -149,7 +114,7 @@ async function refresh() {
     const summary = document.createElement("div");
     summary.className = "ai-summary";
     summary.append(
-      text("span", "✦ AGENT 总结", "summary-label"),
+      text("span", "邮件摘要", "summary-label"),
       text(
         "p",
         item.summary || "这封邮件暂无正文总结。开启智能总结后，新邮件会显示简要内容。",
@@ -157,20 +122,6 @@ async function refresh() {
       ),
     );
     const reason = text("p", "提醒原因 · " + item.reason, "reason");
-    const token =
-      item.total_tokens == null
-        ? null
-        : text(
-            "p",
-            "本封 Agent 用量 · " +
-              Number(item.total_tokens).toLocaleString("zh-CN") +
-              " token（输入 " +
-              item.input_tokens +
-              " / 输出 " +
-              item.output_tokens +
-              "）",
-            "token-line",
-          );
     const bottom = document.createElement("div");
     bottom.className = "reminder-bottom";
     const actions = document.createElement("div");
@@ -192,7 +143,9 @@ async function refresh() {
       }
     };
     actions.append(open, copy);
-    if (!item.read_at) {
+    if (item.read_at) {
+      actions.append(text("span", "已阅", "read-status"));
+    } else {
       const done = text("button", "标为已阅", "link-button");
       done.onclick = async () => {
         try {
@@ -209,7 +162,6 @@ async function refresh() {
       actions,
     );
     card.append(meta, title, sender, summary, reason);
-    if (token) card.append(token);
     card.append(bottom);
     list.append(card);
   });

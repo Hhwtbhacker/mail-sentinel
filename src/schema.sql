@@ -71,3 +71,7 @@ CREATE INDEX IF NOT EXISTS idx_reminders_user_time ON reminders(user_id, created
 CREATE INDEX IF NOT EXISTS idx_usage_user_time_id ON token_usage(user_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_mailboxes_due ON mailboxes(next_check);
 CREATE INDEX IF NOT EXISTS idx_draft_usage_user_time ON draft_usage(user_id, created_at);
+CREATE TABLE IF NOT EXISTS password_resets (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL
+);

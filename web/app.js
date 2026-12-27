@@ -24,25 +24,40 @@ const THEME_KEY = "mailManager.theme";
 function applyTheme(value) {
     const theme = value === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = theme;
+    $('meta[name="color-scheme"]').setAttribute("content", theme);
+    $('meta[name="theme-color"]').setAttribute("content", theme === "dark" ? "#101114" : "#f7f8fa");
     $("#themeSelect").value = theme;
     try {
         localStorage.setItem(THEME_KEY, theme);
     }
     catch { }
 }
-try {
-    applyTheme(localStorage.getItem(THEME_KEY) ?? "light");
-}
-catch {
-    applyTheme("light");
-}
+$("#themeSelect").value = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 $("#themeSelect").onchange = () => applyTheme($("#themeSelect").value);
-document.querySelectorAll(".app-nav a").forEach((link) => {
-    link.addEventListener("click", () => {
-        document.querySelectorAll(".app-nav a").forEach((other) => other.classList.remove("nav-current"));
-        link.classList.add("nav-current");
+const navLinks = document.querySelectorAll(".app-nav a");
+function syncNavigation() {
+    const current = Array.from(navLinks).find(link => link.hash === location.hash) ?? navLinks[0];
+    navLinks.forEach(link => {
+        if (link === current)
+            link.setAttribute("aria-current", "location");
+        else
+            link.removeAttribute("aria-current");
     });
+    if (current.hash === "#compose")
+        $("#compose").open = true;
+}
+window.addEventListener("hashchange", syncNavigation);
+// Clicking the same fragment again does not fire hashchange.
+$('.app-nav a[href="#compose"]').addEventListener("click", () => {
+    $("#compose").open = true;
 });
+function filterReminders(unread) {
+    $("#allFilter").setAttribute("aria-pressed", String(!unread));
+    $("#unreadFilter").setAttribute("aria-pressed", String(unread));
+    $("#reminders").classList.toggle("unread-only", unread);
+}
+$("#allFilter").onclick = () => filterReminders(false);
+$("#unreadFilter").onclick = () => filterReminders(true);
 function toast(message) {
     const el = $("#toast");
     el.textContent = message;
@@ -76,17 +91,16 @@ async function loadChat() {
         const bubble = document.createElement("div");
         bubble.className = "chat-bubble " + item.role;
         bubble.append(text("span", item.role === "user" ? "你" : "邮箱总管 Agent", "chat-author"), text("p", item.content));
-        if (item.role === "assistant" && item.total_tokens != null)
-            bubble.append(text("small", item.model + " · " + item.total_tokens + " token"));
+        if (item.role === "assistant" && item.model)
+            bubble.append(text("small", item.model));
         box.append(bubble);
     });
     box.scrollTop = box.scrollHeight;
 }
 async function refresh() {
-    const [boxes, items, usage] = await Promise.all([
+    const [boxes, items] = await Promise.all([
         api("/api/mailboxes"),
         api("/api/reminders"),
-        api("/api/usage"),
     ]);
     const draftMailbox = $("#draftMailbox");
     const selected = draftMailbox.value;
@@ -101,30 +115,9 @@ async function refresh() {
     });
     if (selected)
         draftMailbox.value = selected;
-    $("#totalTokens").textContent = Number(usage.total_tokens).toLocaleString("zh-CN");
-    $("#todayTokens").textContent = Number(usage.today_tokens).toLocaleString("zh-CN");
-    const usageList = $("#usageList");
-    usageList.replaceChildren();
-    if (!usage.items.length)
-        usageList.append(text("p", "暂无可统计的 Agent 调用。", "empty-small"));
-    usage.items.forEach((entry) => {
-        const row = document.createElement("div");
-        row.className = "usage-item";
-        const heading = document.createElement("div");
-        heading.className = "usage-item-heading";
-        heading.append(text("strong", entry.subject), text("b", entry.total_tokens == null
-            ? "用量未返回"
-            : Number(entry.total_tokens).toLocaleString("zh-CN") + " token"));
-        row.append(heading, text("small", entry.address +
-            " · " +
-            date(entry.created_at) +
-            (entry.total_tokens == null
-                ? ""
-                : " · 输入 " + entry.input_tokens + " / 输出 " + entry.output_tokens)));
-        usageList.append(row);
-    });
     $("#mailboxCount").textContent = String(boxes.length);
     const unreadCount = items.filter((x) => !x.read_at).length;
+    $("#reminders").classList.toggle("no-unread", unreadCount === 0);
     $("#unreadCount").textContent = String(unreadCount);
     $("#markAllRead").disabled = unreadCount === 0;
     $("#reminderBadge").textContent = items.length + " 条";
@@ -182,7 +175,7 @@ async function refresh() {
     if (!items.length) {
         const empty = document.createElement("div");
         empty.className = "empty-state";
-        empty.append(text("div", "✉", "empty-icon"), text("h3", "这里暂时很安静"), text("p", "连接邮箱后，值得留意的新邮件会出现在这里。"));
+        empty.append(text("h3", "暂无收件提醒"), text("p", "连接邮箱后，新邮件提醒会显示在这里。"));
         list.append(empty);
     }
     items.forEach((item) => {
@@ -195,17 +188,8 @@ async function refresh() {
         const sender = text("p", item.sender, "sender");
         const summary = document.createElement("div");
         summary.className = "ai-summary";
-        summary.append(text("span", "✦ AGENT 总结", "summary-label"), text("p", item.summary || "这封邮件暂无正文总结。开启智能总结后，新邮件会显示简要内容。", item.summary ? "" : "summary-empty"));
+        summary.append(text("span", "邮件摘要", "summary-label"), text("p", item.summary || "这封邮件暂无正文总结。开启智能总结后，新邮件会显示简要内容。", item.summary ? "" : "summary-empty"));
         const reason = text("p", "提醒原因 · " + item.reason, "reason");
-        const token = item.total_tokens == null
-            ? null
-            : text("p", "本封 Agent 用量 · " +
-                Number(item.total_tokens).toLocaleString("zh-CN") +
-                " token（输入 " +
-                item.input_tokens +
-                " / 输出 " +
-                item.output_tokens +
-                "）", "token-line");
         const bottom = document.createElement("div");
         bottom.className = "reminder-bottom";
         const actions = document.createElement("div");
@@ -228,7 +212,10 @@ async function refresh() {
             }
         };
         actions.append(open, copy);
-        if (!item.read_at) {
+        if (item.read_at) {
+            actions.append(text("span", "已阅", "read-status"));
+        }
+        else {
             const done = text("button", "标为已阅", "link-button");
             done.onclick = async () => {
                 try {
@@ -243,8 +230,6 @@ async function refresh() {
         }
         bottom.append(text("span", item.priority === "high" ? "优先查看" : "阅览提醒", "priority " + item.priority), actions);
         card.append(meta, title, sender, summary, reason);
-        if (token)
-            card.append(token);
         card.append(bottom);
         list.append(card);
     });
@@ -290,10 +275,7 @@ $("#draftForm").onsubmit = async (event) => {
             effort: $("#chatEffort").value,
         });
         pendingDraft = { mailboxId, requestId: crypto.randomUUID() };
-        $("#draftSender").textContent =
-            "发件人：" +
-                draft.sender +
-                (draft.usage ? " · 本次生成 " + draft.usage.total_tokens + " token" : "");
+        $("#draftSender").textContent = "发件人：" + draft.sender;
         $("#draftTo").value = draft.recipient;
         $("#draftSubject").value = draft.subject;
         $("#draftBody").value = draft.body;
@@ -366,16 +348,91 @@ async function boot() {
         $("#microsoftBtn").disabled = !me.oauth_microsoft;
         await refresh();
         await loadChat();
+        syncNavigation();
+        if (location.hash)
+            document.getElementById(location.hash.slice(1))?.scrollIntoView();
     }
 }
-$("#authSwitch").onclick = () => {
-    registering = !registering;
+function showPassword(visible) {
+    $("#authPassword").type = visible ? "text" : "password";
+    $("#showPassword").textContent = visible ? "隐藏" : "显示";
+    $("#showPassword").setAttribute("aria-pressed", String(visible));
+}
+$("#showPassword").onclick = () => showPassword($("#authPassword").type === "password");
+function setAuthMode(create) {
+    registering = create;
+    $("#forgotRow").classList.toggle("hidden", registering);
+    showPassword(false);
+    $("#authPassword").autocomplete = registering ? "new-password" : "current-password";
     $("#authTitle").textContent = registering ? "创建你的账号" : "欢迎回来";
     $("#authHint").textContent = registering ? "一个地方管理所有邮箱提醒" : "登录后查看你的收件提醒";
     $("#authSubmit").textContent = registering ? "创建账号" : "登录";
     $("#authSwitchLead").textContent = registering ? "已有账号？" : "还没有账号？";
     $("#authSwitch").textContent = registering ? "返回登录" : "创建账号";
     $("#authError").textContent = "";
+}
+$("#authSwitch").onclick = () => setAuthMode(!registering);
+function recoveryView(active) {
+    const login = $("#authForm");
+    const email = login.querySelector("[name=email]");
+    const address = active ? email.value : $("#resetEmail").value;
+    showPassword(false);
+    login.reset();
+    $("#resetForm").reset();
+    (active ? $("#resetEmail") : email).value = address;
+    for (const id of ["#authForm", "#forgotRow", "#switchRow"]) {
+        $(id).classList.toggle("hidden", active);
+    }
+    $("#resetForm").classList.toggle("hidden", !active);
+    $("#authTitle").textContent = active ? "重置密码" : "欢迎回来";
+    $("#authHint").textContent = active ? "重置后所有设备都需要重新登录" : "登录后查看你的收件提醒";
+    $("#authError").textContent = "";
+    $("#resetStatus").textContent = "";
+    if (active)
+        $("#resetEmail").focus();
+}
+$("#forgotBtn").onclick = () => recoveryView(true);
+$("#backLogin").onclick = () => recoveryView(false);
+$("#requestCode").onclick = async () => {
+    const email = $("#resetEmail");
+    if (!email.reportValidity())
+        return;
+    $("#authError").textContent = "";
+    $("#resetStatus").textContent = "";
+    $("#requestCode").disabled = true;
+    try {
+        await api("/api/password/forgot", "POST", { email: email.value });
+        $("#resetStatus").textContent = "如该邮箱已注册，请到原邮箱查看。重置码 10 分钟有效，期间不会重复发送。";
+        $("#resetCode").focus();
+    }
+    catch (e) {
+        $("#authError").textContent = errorMessage(e);
+    }
+    finally {
+        $("#requestCode").disabled = false;
+    }
+};
+$("#resetForm").onsubmit = async (event) => {
+    event.preventDefault();
+    const password = $("#newPassword").value;
+    if (password !== $("#repeatPassword").value) {
+        $("#authError").textContent = "两次密码输入不一致";
+        return;
+    }
+    $("#resetSubmit").disabled = true;
+    try {
+        await api("/api/password/reset", "POST", {
+            email: $("#resetEmail").value, code: $("#resetCode").value.trim(), password,
+        });
+        recoveryView(false);
+        $("#authHint").textContent = "密码已重置，请用新密码登录并重新开启推送";
+    }
+    catch (e) {
+        $("#authError").textContent = errorMessage(e);
+    }
+    finally {
+        $("#resetSubmit").disabled = false;
+    }
 };
 $("#authForm").onsubmit = async (event) => {
     event.preventDefault();
@@ -383,15 +440,22 @@ $("#authForm").onsubmit = async (event) => {
     const form = $("#authForm");
     const f = new FormData(form);
     try {
+        $("#authSubmit").disabled = $("#authSwitch").disabled = true;
+        $("#authSubmit").textContent = registering ? "正在创建…" : "正在登录…";
         await api(registering ? "/api/register" : "/api/login", "POST", {
             email: String(f.get("email") ?? ""),
             password: String(f.get("password") ?? ""),
         });
         form.reset();
+        setAuthMode(false);
         await boot();
     }
     catch (e) {
         $("#authError").textContent = errorMessage(e);
+    }
+    finally {
+        $("#authSubmit").disabled = $("#authSwitch").disabled = false;
+        $("#authSubmit").textContent = registering ? "创建账号" : "登录";
     }
 };
 $("#logoutBtn").onclick = async () => {

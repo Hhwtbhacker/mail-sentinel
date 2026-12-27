@@ -36,10 +36,7 @@ $("#draftForm").onsubmit = async (event) => {
       effort: $("#chatEffort").value,
     });
     pendingDraft = { mailboxId, requestId: crypto.randomUUID() };
-    $("#draftSender").textContent =
-      "发件人：" +
-      draft.sender +
-      (draft.usage ? " · 本次生成 " + draft.usage.total_tokens + " token" : "");
+    $("#draftSender").textContent = "发件人：" + draft.sender;
     $("#draftTo").value = draft.recipient;
     $("#draftSubject").value = draft.subject;
     $("#draftBody").value = draft.body;

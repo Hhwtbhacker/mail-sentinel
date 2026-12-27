@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 940" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="silk" x1="0" y1="0" x2="1" y2=".45">
+      <stop stop-color="#36d5fb"/>
+      <stop offset=".21" stop-color="#6399ff"/>
+      <stop offset=".51" stop-color="#7363ff" stop-opacity=".16"/>
+      <stop offset=".82" stop-color="#b07afa"/>
+      <stop offset="1" stop-color="#648aff"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".12" y1=".13" x2=".9" y2=".82">
+      <stop stop-color="#efffff" stop-opacity=".8"/>
+      <stop offset=".2" stop-color="#80cfff" stop-opacity=".04"/>
+      <stop offset=".57" stop-color="#ae92ff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#eedbff"/>
+    </linearGradient>
+    <path id="wave" d="M-150 500C28 446 47 139 308 174S661 669 1000 498 1240 -92 1630 114"/>
+  </defs>
+  <path d="M-140 690C12 647 89 58 367 178S703 911 1139 377 1532 92 1580 54L1624 213C1176 44 1456 682 960 685S428 193 218 321 204 805-140 690Z" fill="url(#silk)" opacity=".42"/>
+  <path d="M-150 500C28 446 47 139 308 174S661 669 1000 498 1240 -92 1630 114C1280 123 1388 412 1040 578S520 380 282 256 24 568-150 500Z" fill="url(#silk)" opacity=".6"/>
+  <g stroke="url(#edge)">
+    <use href="#wave" stroke-width="2"/>
+    <use href="#wave" transform="translate(0 8)" opacity=".38"/>
+    <use href="#wave" transform="translate(0 20)" opacity=".16"/>
+    <path d="M-90 722Q63 730 201 389T639 459 1100 668 1540 285" stroke-width="1.5"/>
+  </g>
+</svg>
